@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>JadwalKu AI — Penjadwalan Mingguan Cerdas</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">📅</span>
+      <div>
+        <h1>JadwalKu AI</h1>
+        <p class="subtitle">Atur jadwal mingguan cukup lewat chat</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="syncStatus" class="sync-badge offline" title="Status sinkronisasi Supabase">☁️ Lokal</span>
+      <button id="btnSample" class="btn btn-ghost" title="Isi contoh jadwal">Contoh</button>
+      <button id="btnAddManual" class="btn btn-ghost" title="Tambah jadwal manual">+ Tambah</button>
+      <button id="btnSettings" class="btn btn-primary">
+        <span id="aiStatusDot" class="status-dot offline"></span>
+        Pengaturan AI
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile View Switcher -->
+  <nav class="mobile-tabs" aria-label="Navigasi Mobile">
+    <button class="mobile-tab active" data-pane="schedule">📅 Jadwal</button>
+    <button class="mobile-tab" data-pane="chat">💬 Chat AI</button>
+  </nav>
+
+  <main class="workspace">
+    <!-- Left / Schedule Pane -->
+    <section id="paneSchedule" class="pane pane-schedule active">
+      <div class="day-filter" id="dayFilter"></div>
+      <div class="schedule-list" id="scheduleList"></div>
+    </section>
+
+    <!-- Right / AI Chat Pane -->
+    <section id="paneChat" class="pane pane-chat">
+      <div class="chat-header">
+        <div>
+          <h2>Asisten Jadwal AI</h2>
+          <small id="aiModelLabel">Belum dikonfigurasi — klik Pengaturan AI</small>
+        </div>
+        <button id="btnClearChat" class="btn btn-ghost btn-sm">Bersihkan Chat</button>
+      </div>
+
+      <div class="chat-messages" id="chatMessages"></div>
+
+      <div class="quick-prompts" id="quickPrompts">
+        <button class="chip" data-prompt="Buatkan saran jadwal mingguan yang produktif untuk kerja/kuliah, olahraga, dan istirahat.">✨ Susunkan jadwal minggu ini</button>
+        <button class="chip" data-prompt="Cek jam kosong saya minggu ini dan sarankan kegiatan yang paling bagus untuk mengisinya.">🕒 Cek jam kosong & saran</button>
+        <button class="chip" data-prompt="Tambahkan jadwal penting Rapat/Tugas Besok jam 10:00 sampai 12:00. Jika bentrok dengan jadwal santai, geser saja.">⚡ Tambah jadwal penting</button>
+      </div>
+
+      <form id="chatForm" class="chat-input-bar">
+        <textarea id="chatInput" rows="1" placeholder="Ketik jadwal baru atau minta saran AI..." required></textarea>
+        <button type="submit" id="btnSend" class="btn btn-primary">Kirim</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <dialog id="settingsModal" class="modal">
+    <form id="settingsForm" method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Pengaturan AI</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseSettings">✕</button>
+      </div>
+      <p class="modal-desc">
+        Gunakan <strong>Google Gemini</strong> (gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>) atau API kompatibel OpenAI. Key disimpan hanya di browser Anda.
+      </p>
+
+      <label class="field">
+        <span>Provider AI</span>
+        <select id="cfgProvider">
+          <option value="gemini">Google Gemini (Direkomendasikan)</option>
+          <option value="openai">OpenAI-Compatible (OpenAI / Groq / OpenRouter)</option>
+        </select>
+      </label>
+
+      <label class="field" id="fieldBaseUrl" style="display:none;">
+        <span>Base URL</span>
+        <input type="url" id="cfgBaseUrl" placeholder="https://api.openai.com/v1" />
+      </label>
+
+      <label class="field">
+        <span>Model</span>
+        <input type="text" id="cfgModel" placeholder="gemini-3.5-flash-lite" />
+      </label>
+
+      <label class="field">
+        <span>API Key</span>
+        <input type="password" id="cfgApiKey" placeholder="Tempel API Key Anda di sini" />
+      </label>
+
+      <label class="field">
+        <span>Kode Sinkronisasi Supabase</span>
+        <input type="text" id="cfgSyncId" placeholder="default" />
+      </label>
+
+      <div class="modal-footer">
+        <button type="button" id="btnClearSchedule" class="btn btn-danger-ghost">Hapus Semua Jadwal</button>
+        <button type="submit" class="btn btn-primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Manual Add Modal -->
+  <dialog id="addModal" class="modal">
+    <form id="addForm" method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Tambah Jadwal Manual</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseAdd">✕</button>
+      </div>
+      <label class="field">
+        <span>Nama Kegiatan</span>
+        <input type="text" id="evTitle" required placeholder="Contoh: Rapat Tim" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Hari</span>
+          <select id="evDay"></select>
+        </label>
+        <label class="field">
+          <span>Prioritas</span>
+          <select id="evPriority">
+            <option value="high">Penting</option>
+            <option value="medium" selected>Sedang</option>
+            <option value="low">Santai (Boleh Digeser)</option>
+          </select>
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="field">
+          <span>Mulai</span>
+          <input type="time" id="evStart" value="09:00" required />
+        </label>
+        <label class="field">
+          <span>Selesai</span>
+          <input type="time" id="evEnd" value="10:00" required />
+        </label>
+      </div>
+      <label class="field">
+        <span>Catatan (opsional)</span>
+        <input type="text" id="evNote" placeholder="Lokasi atau detail singkat" />
+      </label>
+      <div class="modal-footer">
+        <span></span>
+        <button type="submit" class="btn btn-primary">Simpan Jadwal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
